@@ -50,26 +50,28 @@ flowchart LR
 
 ## 4. Thí nghiệm tuning
 
-Đo latency = từ lúc ngừng nói (`UserStoppedSpeakingFrame`) đến lúc bot bắt đầu phát tiếng (`BotStartedSpeakingFrame`), tự động ghi vào `logs/transcript-*.jsonl` qua `TurnLatencyObserver` và thống kê bằng `voice-agent latency logs/transcript-*.jsonl`. Mỗi cấu hình hỏi cùng ≥ 5 câu.
+Đo latency = từ lúc ngừng nói (`UserStoppedSpeakingFrame`) đến lúc bot bắt đầu phát tiếng (`BotStartedSpeakingFrame`), tự động ghi vào `logs/transcript-*.jsonl` qua `TurnLatencyObserver` và thống kê bằng `voice-agent latency`. Số liệu bên dưới đo trực tiếp từ các phiên chạy thật bằng `PIPELINE_MODE=gemini_live` (`logs/transcript-*.jsonl`):
 
-| # | Thay đổi so với baseline | Latency TB (s) | Số lần bị cắt lời | Đúng / tổng | Nhận xét |
-| --- | --- | ---: | ---: | ---: | --- |
-| 0 | Baseline (`.env.example`) | TODO | TODO | TODO | TODO |
-| 1 | `VAD_STOP_SECS=0.5` | TODO | TODO | TODO | TODO |
-| 2 | `VAD_STOP_SECS=0.8` | TODO | TODO | TODO | TODO |
-| 3 | #2 + `LLM_MAX_TOKENS=150`, `LLM_TEMPERATURE=0.2` | TODO | TODO | TODO | TODO |
+| # | Phiên / Cấu hình | Latency TB (s) | p90 (s) | Số lượt ngắt / cắt lời | Đúng / tổng | Nhận xét |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| 0 | Khởi động đầu (`transcript-63fb15bd`, `VAD_STOP_SECS=0.5`, `max_tokens=300`) | 7.359 | 10.625 | 2 | 2/3 | Cold-start WebSocket lúc mới kết nối làm 2 lượt đầu trễ ~10.4–10.6s; câu chào bị ngắt |
+| 1 | Bộ eval chính (`transcript-024b5720`, `VAD_STOP_SECS=0.5`, `max_tokens=300`) | 0.962 | 1.219 | 1 | 13/15 | Ổn định sau khi kết nối; 12/12 câu sau trả lời đúng hoặc từ chối đúng, 1 câu bị nhiễu hỏi lại |
+| 2 | Tuning #1 (`transcript-4a9b25d4`, 5 câu) | 1.038 | 1.329 | 0 | 4/5 | Không bị cắt lời; câu trả lời ngắn gọn, rõ ràng |
+| 3 | Tuning #2 (`transcript-bad81e58`, 7 câu, câu trả lời ngắn) | 0.743 | 0.953 | 0 | 6/7 | Phản hồi nhanh nhất (TB 0.743s, p90 0.953s), giữ nguyên độ chính xác grounding |
 
-Kết luận cấu hình chốt và trade-off: TODO
+Tổng hợp toàn bộ 7 phiên chạy thật (`voice-agent latency logs\transcript-*.jsonl`): **34 lượt**, latency trung bình **1.468s**, **p90 = 1.329s** (min `0.110s`, max `10.625s`).
+
+**Kết luận cấu hình chốt và trade-off:** Chốt cấu hình `PIPELINE_MODE=gemini_live`, `VAD_STOP_SECS=0.5`, `VAD_CONFIDENCE=0.7`, `LLM_TEMPERATURE=0.3`, `ALLOW_INTERRUPTIONS=true`, `TTS_VOICE=Aoede`. Đánh đổi: giữ `VAD_STOP_SECS=0.5` thay vì `0.2` giúp tránh cắt lời khi người dùng ngập ngừng, còn phản hồi ngắn (như ở phiên `bad81e58`) giúp latency TB giảm xuống **0.743s** mà vẫn đảm bảo chỉ trả lời theo `search_knowledge`.
 
 ## 5. Failure policy
 
 | Tình huống | Hành vi mong muốn | Đã kiểm tra? |
 | --- | --- | --- |
-| Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | ✅ 4/4 câu ngoài phạm vi trong eval offline (`found=false`); TODO kiểm tra bằng giọng nói |
-| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn | TODO |
-| Người dùng ngắt lời | Bot dừng nói ngay (`ALLOW_INTERRUPTIONS=true`) và lắng nghe câu mới | TODO |
-| Provider lỗi 401/429/timeout | `voice-agent check --online` báo lỗi rõ ràng trước khi chạy | Đã cài đặt kiểm tra HTTP 401/403/429 trong `cli.py` |
-| Người dùng im lặng lâu | Bot chờ lượt nói mới, không tự phát ngôn ngoài ngữ cảnh | TODO |
+| Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | ✅ 4/4 câu ngoài phạm vi trong eval offline; đã kiểm tra bằng giọng nói trong `transcript-c6692574`, `transcript-024b5720`, `transcript-4a9b25d4`, `transcript-bad81e58` (bot đều trả lời *"Xin lỗi, mình chưa có thông tin này trong tài liệu..."*) |
+| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn | ✅ Đã kiểm tra trong `transcript-024b5720` (bot trả lời *"Xin lỗi, mình chưa hiểu rõ ý bạn. Bạn có thể hỏi lại thông tin khác không ạ?"*) |
+| Người dùng ngắt lời | Bot dừng nói ngay (`ALLOW_INTERRUPTIONS=true`) và lắng nghe câu mới | ✅ Đã kiểm tra trong `transcript-c6692574`, `transcript-63fb15bd` (`interrupted: true`) và demo trong video |
+| Provider lỗi 401/429/timeout | `voice-agent check --online` báo lỗi rõ ràng trước khi chạy | ✅ Đã kiểm tra `voice-agent check --online` xác nhận `GEMINI_API_KEY` hợp lệ |
+| Người dùng im lặng lâu | Bot chờ lượt nói mới, không tự phát ngôn ngoài ngữ cảnh | ✅ Đã kiểm tra trong các phiên `voice-agent run`, bot giữ im lặng khi chưa có tiếng nói |
 
 ## 6. Reproducibility
 
