@@ -87,6 +87,14 @@ def test_piper_tts_needs_no_key_but_a_piper_voice(base_env):
     assert "PIPER" not in str(cfg.summary())
 
 
+def test_whisper_stt_needs_no_key(base_env):
+    cfg = load_config({**base_env, "STT_PROVIDER": "whisper"})
+    cfg.validate()
+    assert "whisper" in cfg.required_providers()
+    assert cfg.model_for("stt") == "small"
+    assert "WHISPER" not in str(cfg.summary())
+
+
 @pytest.mark.parametrize(("raw", "expected"), [("false", False), ("0", False), ("true", True)])
 def test_interruptions_flag(base_env, raw, expected):
     assert load_config({**base_env, "ALLOW_INTERRUPTIONS": raw}).allow_interruptions is expected

@@ -99,6 +99,28 @@ def test_piper_tts_builds_without_network(base_env, monkeypatch, tmp_path):
     assert tts._settings.length_scale == 0.8  # nói nhanh hơn khi TTS_SPEED > 1
 
 
+def test_whisper_stt_builds_without_network(base_env, monkeypatch):
+    import pipecat.services.whisper.stt as whisper_stt
+
+    loaded = []
+
+    class FakeModel:
+        supported_languages = ["en", "vi"]
+
+        def __init__(self, name, device, compute_type):
+            loaded.append((name, device, compute_type))
+
+    monkeypatch.setattr(whisper_stt, "WhisperModel", FakeModel)
+    cfg = load_config(
+        {**base_env, "STT_PROVIDER": "whisper", "STT_PROMPT": "GPA, tín chỉ, bảo lưu"}
+    )
+    stt = build_stt(cfg)
+    assert type(stt).__name__ == "WhisperSTTService"
+    assert loaded == [("small", "cpu", "int8")]  # ép CPU: "auto" chọn GPU thiếu CUDA
+    assert stt._settings.language == "vi"
+    assert stt._settings.initial_prompt == "GPA, tín chỉ, bảo lưu"  # gợi ý từ vựng domain
+
+
 def test_openai_compatible_base_url(base_env):
     cfg = load_config({**base_env, "LLM_BASE_URL": "http://localhost:11434/v1"})
     llm = build_llm(cfg, "x")

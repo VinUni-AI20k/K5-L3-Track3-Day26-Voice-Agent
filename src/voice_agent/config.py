@@ -14,7 +14,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 LLM_PROVIDERS = ("openai", "anthropic")
-STT_PROVIDERS = ("openai", "deepgram")
+STT_PROVIDERS = ("openai", "deepgram", "whisper")
 TTS_PROVIDERS = ("openai", "cartesia", "google", "piper")
 
 # Provider -> biến môi trường chứa API key.
@@ -32,6 +32,7 @@ DEFAULT_MODELS = {
     ("llm", "anthropic"): "",  # để Pipecat chọn mặc định
     ("stt", "openai"): "gpt-4o-transcribe",
     ("stt", "deepgram"): "nova-3",
+    ("stt", "whisper"): "small",  # faster-whisper chạy trên máy, không cần key
     ("tts", "openai"): "gpt-realtime-2.1-mini",
     ("tts", "cartesia"): "",  # để Pipecat chọn mặc định
     ("tts", "google"): "gemini-3.8-flash-lite-tts",
@@ -72,6 +73,8 @@ class AgentConfig:
 
     stt_provider: str = "openai"
     stt_model: str = ""
+    # Gợi ý từ vựng cho Whisper (initial_prompt): tên riêng, thuật ngữ của domain.
+    stt_prompt: str = ""
 
     tts_provider: str = "openai"
     tts_model: str = ""
@@ -189,6 +192,7 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         llm_max_tokens=_parse(errors, "LLM_MAX_TOKENS", get("LLM_MAX_TOKENS", "300"), int),
         stt_provider=get("STT_PROVIDER", "openai").lower() or "openai",
         stt_model=get("STT_MODEL"),
+        stt_prompt=get("STT_PROMPT"),
         tts_provider=get("TTS_PROVIDER", "openai").lower() or "openai",
         tts_model=get("TTS_MODEL"),
         tts_voice=get("TTS_VOICE", "marin"),

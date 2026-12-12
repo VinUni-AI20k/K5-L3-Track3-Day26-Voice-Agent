@@ -42,6 +42,24 @@ def build_stt(cfg: AgentConfig):
                 **_drop_empty(model=model, language=_language(cfg.language))
             ),
         )
+    if cfg.stt_provider == "whisper":
+        # Chạy trên máy bằng faster-whisper. Lần đầu tải model từ Hugging Face.
+        # Ép chạy CPU: với device="auto", máy có card NVIDIA nhưng thiếu thư viện CUDA
+        # (cublas) sẽ chọn GPU rồi lỗi ở mọi câu. int8 cho CPU nhanh mà gần như không
+        # giảm độ chính xác.
+        from pipecat.services.whisper.stt import WhisperSTTService
+
+        return WhisperSTTService(
+            device="cpu",
+            compute_type="int8",
+            settings=WhisperSTTService.Settings(
+                **_drop_empty(
+                    model=model,
+                    language=_language(cfg.language),
+                    initial_prompt=cfg.stt_prompt,
+                )
+            ),
+        )
     raise ValueError(f"STT provider không hỗ trợ: {cfg.stt_provider}")
 
 

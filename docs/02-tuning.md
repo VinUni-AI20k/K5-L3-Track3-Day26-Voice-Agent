@@ -87,6 +87,7 @@ Kiểm tra nhanh một câu: `voice-agent ask "câu hỏi"` → xem điểm củ
 | Anthropic làm LLM | `LLM_PROVIDER=anthropic`, `LLM_MODEL=` (để trống), `ANTHROPIC_API_KEY=...` |
 | Endpoint tương thích OpenAI (Groq, OpenRouter, Ollama local) | `LLM_BASE_URL=...`, `LLM_MODEL=...`, `OPENAI_API_KEY=<key của endpoint đó>` |
 | Deepgram STT | `STT_PROVIDER=deepgram`, `STT_MODEL=nova-3`, `DEEPGRAM_API_KEY=...` |
+| Whisper STT (chạy trên máy, không cần key) | `STT_PROVIDER=whisper`, `STT_MODEL=small` (hoặc `medium`, `large-v3`). Lần đầu tải model từ Hugging Face. `STT_PROMPT` gợi ý thuật ngữ của domain. Không streaming: chờ VAD báo hết câu rồi mới nhận dạng, nên chậm hơn Deepgram |
 | Cartesia TTS | `TTS_PROVIDER=cartesia`, `TTS_VOICE=<voice id UUID>`, `CARTESIA_API_KEY=...` |
 | Gemini TTS (key Google AI Studio) | `TTS_PROVIDER=google`, `TTS_MODEL=` (mặc định `gemini-3.8-flash-lite-tts`), `TTS_VOICE=Kore`, `GOOGLE_API_KEY=...` |
 | Piper TTS (chạy trên máy, không cần key) | `TTS_PROVIDER=piper`, `TTS_VOICE=vi_VN-vais1000-medium`; `TTS_SPEED` đổi thành tốc độ đọc. Lần đầu tự tải model ~60 MB. Giọng máy móc hơn nhưng không giới hạn lượt |
