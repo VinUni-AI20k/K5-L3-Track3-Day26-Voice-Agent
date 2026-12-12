@@ -79,6 +79,10 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
             "https://api.cartesia.ai/voices",
             {"X-API-Key": key, "Cartesia-Version": "2025-04-16"},
         ),
+        "gemini": (
+            f"https://generativelanguage.googleapis.com/v1beta/models?key={key}",
+            {},
+        ),
     }
     url, headers = requests[provider]
     try:

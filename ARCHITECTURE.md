@@ -37,6 +37,7 @@ flowchart LR
 | VAD / turn-taking | Silero VAD | `VAD_STOP_SECS=0.2` (cần đo & tinh chỉnh ở mục 4), `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | Bật barge-in cho phép khách hàng ngắt lời bot tự nhiên |
 | Knowledge base | 16 mục TechCare Store (`knowledge/faq.md`) | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Tìm kiếm unigram/bigram bỏ dấu tiếng Việt có trọng số IDF; đạt 94% trên bộ eval offline |
 | Đo latency (Nâng cao C) | `TurnLatencyObserver` (`src/voice_agent/latency.py`) | Gắn vào `PipelineWorker(..., observers=[...])` | Tự động ghi `latency_s` mỗi lượt vào `logs/transcript-*.jsonl` để thống kê bằng `voice-agent latency` |
+| Speech-to-Speech (Nâng cao E) | `GeminiLiveLLMService` (`PIPELINE_MODE=gemini_live`) | `GEMINI_API_KEY`, `TTS_VOICE=Aoede` | Cho phép chạy end-to-end chỉ với 1 Gemini API key miễn phí, giữ nguyên tool `search_knowledge` |
 
 ## 3. Grounding và an toàn
 
