@@ -40,6 +40,22 @@ def test_bot_module_imports():
             "AnthropicLLMService",
             "CartesiaTTSService",
         ),
+        (
+            {
+                "LLM_BASE_URL": "https://gateway.example/v1",
+                "LLM_MODEL": "gemini-3.5-flash-lite",
+                "STT_PROVIDER": "deepgram",
+                "DEEPGRAM_API_KEY": "dg-test",
+                "STT_MODEL": "",
+                "TTS_PROVIDER": "google",
+                "GOOGLE_API_KEY": "AIza-test",
+                "TTS_MODEL": "",
+                "TTS_VOICE": "Kore",
+            },
+            "DeepgramSTTService",
+            "OpenAILLMService",
+            "GeminiTTSService",
+        ),
     ],
 )
 def test_service_factory(base_env, overrides, stt_cls, llm_cls, tts_cls):
@@ -49,6 +65,38 @@ def test_service_factory(base_env, overrides, stt_cls, llm_cls, tts_cls):
     assert type(build_llm(cfg, build_system_prompt(cfg))).__name__ == llm_cls
     assert type(build_tts(cfg)).__name__ == tts_cls
     assert build_vad(cfg) is not None
+
+
+def test_google_tts_uses_gemini_api_key(base_env):
+    cfg = load_config(
+        {**base_env, "TTS_PROVIDER": "google", "GOOGLE_API_KEY": "AIza-test", "TTS_VOICE": "Kore"}
+    )
+    tts = build_tts(cfg)
+    # Có api_key -> backend Gemini API (AI Studio), không phải Google Cloud service account.
+    assert tts._use_genai is True
+    assert tts._settings.model == "gemini-3.8-flash-lite-tts"
+
+
+def test_piper_tts_builds_without_network(base_env, monkeypatch, tmp_path):
+    import pipecat.services.piper.tts as piper_tts
+
+    downloads = []
+    monkeypatch.setattr(piper_tts, "PIPER_CACHE_DIR", tmp_path)
+    monkeypatch.setattr(piper_tts, "download_voice", lambda voice, *a, **k: downloads.append(voice))
+    monkeypatch.setattr(piper_tts.PiperVoice, "load", staticmethod(lambda *a, **k: object()))
+
+    cfg = load_config(
+        {
+            **base_env,
+            "TTS_PROVIDER": "piper",
+            "TTS_VOICE": "vi_VN-vais1000-medium",
+            "TTS_SPEED": "1.25",
+        }
+    )
+    tts = build_tts(cfg)
+    assert type(tts).__name__ == "PiperTTSService"
+    assert downloads == ["vi_VN-vais1000-medium"]  # model chưa có trong cache -> tải
+    assert tts._settings.length_scale == 0.8  # nói nhanh hơn khi TTS_SPEED > 1
 
 
 def test_openai_compatible_base_url(base_env):

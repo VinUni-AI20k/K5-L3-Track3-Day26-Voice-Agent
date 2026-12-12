@@ -6,6 +6,7 @@ Module này thuần Python, không import Pipecat, để test nhanh và không c
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,7 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 LLM_PROVIDERS = ("openai", "anthropic")
 STT_PROVIDERS = ("openai", "deepgram")
-TTS_PROVIDERS = ("openai", "cartesia")
+TTS_PROVIDERS = ("openai", "cartesia", "google", "piper")
 
 # Provider -> biến môi trường chứa API key.
 API_KEY_ENV = {
@@ -22,6 +23,8 @@ API_KEY_ENV = {
     "anthropic": "ANTHROPIC_API_KEY",
     "deepgram": "DEEPGRAM_API_KEY",
     "cartesia": "CARTESIA_API_KEY",
+    # Key Google AI Studio (Gemini API), dùng cho TTS_PROVIDER=google.
+    "google": "GOOGLE_API_KEY",
 }
 
 DEFAULT_MODELS = {
@@ -31,7 +34,17 @@ DEFAULT_MODELS = {
     ("stt", "deepgram"): "nova-3",
     ("tts", "openai"): "gpt-realtime-2.1-mini",
     ("tts", "cartesia"): "",  # để Pipecat chọn mặc định
+    ("tts", "google"): "gemini-3.8-flash-lite-tts",
+    ("tts", "piper"): "",  # Piper chọn model theo TTS_VOICE
 }
+
+# Giọng chỉ có ở OpenAI, để báo lỗi sớm khi đổi TTS_PROVIDER mà quên đổi TTS_VOICE.
+OPENAI_ONLY_VOICES = {
+    "marin", "cedar", "alloy", "coral", "sage", "ash", "ballad", "echo", "shimmer", "verse"
+}
+
+# Tên giọng Piper: <ngôn ngữ>_<VÙNG>-<tên>-<chất lượng>, ví dụ vi_VN-vais1000-medium.
+PIPER_VOICE = re.compile(r"[a-z]{2,3}_[A-Z]{2}-[\w.]+-(x_low|low|medium|high)")
 
 PLACEHOLDER_KEYS = {"", "sk-replace_me", "replace_me"}
 
@@ -105,6 +118,15 @@ class AgentConfig:
             errors.append(f"KNOWLEDGE_PATH không tồn tại: {self.knowledge_path}")
         if self.tts_provider == "cartesia" and not _looks_like_uuid(self.tts_voice):
             errors.append("TTS_VOICE với cartesia phải là voice id dạng UUID")
+        if self.tts_provider == "piper" and not PIPER_VOICE.fullmatch(self.tts_voice):
+            errors.append(
+                "TTS_VOICE với piper phải là tên giọng Piper, ví dụ vi_VN-vais1000-medium"
+            )
+        if self.tts_provider == "google" and self.tts_voice in OPENAI_ONLY_VOICES:
+            errors.append(
+                f"TTS_VOICE={self.tts_voice!r} là giọng của OpenAI; với google dùng giọng Gemini, "
+                "ví dụ Kore, Puck, Charon"
+            )
 
         for provider in sorted(self.required_providers()):
             env_name = API_KEY_ENV.get(provider)
@@ -130,6 +152,7 @@ class AgentConfig:
             **{
                 API_KEY_ENV[p]: mask_secret(self.api_key(p))
                 for p in sorted(self.required_providers())
+                if p in API_KEY_ENV  # piper chạy local, không có key
             },
         }
 

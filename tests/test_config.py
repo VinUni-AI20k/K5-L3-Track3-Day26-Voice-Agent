@@ -64,6 +64,29 @@ def test_cartesia_requires_uuid_voice(base_env):
         load_config(env).validate()
 
 
+def test_google_tts_needs_key_and_gemini_voice(base_env):
+    env = {**base_env, "TTS_PROVIDER": "google", "TTS_VOICE": "marin"}
+    with pytest.raises(ConfigError) as exc:
+        load_config(env).validate()
+    assert "GOOGLE_API_KEY" in str(exc.value) and "Kore" in str(exc.value)
+
+    cfg = load_config({**env, "GOOGLE_API_KEY": "AIza-test", "TTS_VOICE": "Kore"})
+    cfg.validate()
+    assert cfg.required_providers() == {"openai", "google"}
+    assert cfg.model_for("tts") == "gemini-3.8-flash-lite-tts"
+
+
+def test_piper_tts_needs_no_key_but_a_piper_voice(base_env):
+    env = {**base_env, "TTS_PROVIDER": "piper", "TTS_VOICE": "marin"}
+    with pytest.raises(ConfigError, match="vi_VN-vais1000-medium"):
+        load_config(env).validate()
+
+    cfg = load_config({**env, "TTS_VOICE": "vi_VN-vais1000-medium"})
+    cfg.validate()
+    assert cfg.required_providers() == {"openai", "piper"}
+    assert "PIPER" not in str(cfg.summary())
+
+
 @pytest.mark.parametrize(("raw", "expected"), [("false", False), ("0", False), ("true", True)])
 def test_interruptions_flag(base_env, raw, expected):
     assert load_config({**base_env, "ALLOW_INTERRUPTIONS": raw}).allow_interruptions is expected

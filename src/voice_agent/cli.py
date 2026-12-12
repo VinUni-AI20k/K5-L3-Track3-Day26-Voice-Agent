@@ -76,7 +76,13 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
             "https://api.cartesia.ai/voices",
             {"X-API-Key": key, "Cartesia-Version": "2025-04-16"},
         ),
+        "google": (
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            {"x-goog-api-key": key},
+        ),
     }
+    if provider not in requests:
+        return True, "chạy trên máy, không cần key"
     url, headers = requests[provider]
     try:
         status = httpx.get(url, headers=headers, timeout=15).status_code

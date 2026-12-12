@@ -95,6 +95,32 @@ def build_tts(cfg: AgentConfig):
                 **_drop_empty(model=model, voice=cfg.tts_voice, language=_language(cfg.language))
             ),
         )
+    if cfg.tts_provider == "google":
+        from pipecat.services.google.tts import GeminiTTSService
+
+        # Truyền api_key thì Pipecat dùng Gemini API (key AI Studio), không cần
+        # service account Google Cloud. TTS_INSTRUCTIONS được gửi làm style prompt.
+        return GeminiTTSService(
+            api_key=cfg.api_key("google"),
+            settings=GeminiTTSService.Settings(
+                **_drop_empty(
+                    model=model,
+                    voice=cfg.tts_voice,
+                    language=_language(cfg.language),
+                    prompt=cfg.tts_instructions,
+                )
+            ),
+        )
+    if cfg.tts_provider == "piper":
+        from pipecat.services.piper.tts import PiperTTSService
+
+        # Chạy trên máy, không cần key. Lần đầu tự tải model giọng (~60 MB) về
+        # ~/.cache/pipecat/piper. TTS_SPEED đổi thành length_scale (nhỏ hơn 1 là nhanh hơn).
+        return PiperTTSService(
+            settings=PiperTTSService.Settings(
+                voice=cfg.tts_voice, length_scale=round(1 / cfg.tts_speed, 3)
+            ),
+        )
     raise ValueError(f"TTS provider không hỗ trợ: {cfg.tts_provider}")
 
 
