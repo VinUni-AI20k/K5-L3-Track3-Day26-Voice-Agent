@@ -139,3 +139,6 @@ def test_system_prompt_enforces_voice_and_grounding(base_env):
     assert "Mai" in prompt
     assert SEARCH_KNOWLEDGE in prompt
     assert "markdown" in prompt
+    # Lỗi thấy khi test bằng giọng: bịa con số, hỏi lại thay vì tra cứu câu ngắn.
+    assert "con số" in prompt
+    assert "không hỏi lại trước" in prompt
